@@ -1,0 +1,98 @@
+.custom-combobox {
+  position: relative;
+  display: inline-block;
+  width: 90%;
+}
+.custom-combobox-toggle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  margin-left: -1px;
+  padding: 0;
+}
+.custom-combobox-input {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+#notification {
+  margin-bottom: 0;
+}
+#brand {
+  margin-left: 0;
+}
+#menu {
+  margin-right: 0;
+}
+
+.control-box a {
+  color: #69c;
+}
+
+.control-box a:hover {
+  color: #70bbc2;
+}
+
+.pagination {
+  margin-bottom: 7px;
+}
+.pagination-page-info {
+  padding: 0;
+  width: 100%;
+  margin: 0.5em;
+  margin-left: 0;
+  font-size: 12px;
+}
+.pagination-list {
+  list-style: none;
+  margin-top: 0;
+  margin-left: 0;
+  margin-bottom: 0;
+}
+.pagination-list li {
+  margin-top: 0;
+}
+.pagination-previous,
+.pagination-next {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.pagination-page-info b {
+  color: white;
+  background-color: transparent;
+  font-size: 100%;
+}
+
+input {
+  /* prevents mobile zooming */
+  font-size: 16px;
+}
+
+table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.break-word {
+  overflow-wrap: break-word;
+  width: 100%;
+}
+
+body.hide-cursor * {
+  cursor: none !important;
+}
+
+/* Drag and drop highlight */
+.drag-chosen {
+  background-color: #e95420 !important;
+  opacity: 0.9;
+}
+
+/* Brief highlight after move action */
+.row-moved {
+  animation: highlight-fade 1.5s ease-out;
+}
+
+@keyframes highlight-fade {
+  0% { background-color: #e95420; }
+  100% { background-color: transparent; }
+}
