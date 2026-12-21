@@ -4,6 +4,7 @@ import argparse
 import logging
 import os
 
+from coreaoke.lib.branding import get_logo_position
 from coreaoke.lib.get_platform import get_default_dl_dir, get_platform
 from coreaoke.lib.preference_manager import PreferenceManager
 
@@ -24,6 +25,19 @@ def arg_path_parse(path: str | list[str] | None) -> str | None:
     if isinstance(path, list):
         return " ".join(path)
     return path
+
+
+def parse_log_level(value: str) -> int:
+    """Accept named snap log levels and the existing numeric CLI values."""
+    level = logging.getLevelName(value.strip().upper())
+    if isinstance(level, int):
+        return level
+    try:
+        return int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            "expected DEBUG, INFO, WARNING, ERROR, CRITICAL or an integer"
+        ) from exc
 
 
 def parse_volume(volume: str | float | None, volume_type: str) -> float | None:
@@ -101,7 +115,8 @@ def parse_coreaoke_args() -> argparse.Namespace:
     parser.add_argument(
         "-l",
         "--log-level",
-        help=f"Logging level int value (DEBUG: 10, INFO: 20, WARNING: 30, ERROR: 40, CRITICAL: 50). (default: {default_log_level})",
+        help="Logging level name or number, e.g. DEBUG or 10 (default: INFO).",
+        type=parse_log_level,
         default=default_log_level,
         required=False,
     )
@@ -317,8 +332,8 @@ def parse_coreaoke_args() -> argparse.Namespace:
             "bottom-left", "bottom-right",
             "top-center", "bottom-center",
         ],
-        default="center",
-        help="Position of logo on splash screen (default: center)",
+        default=None,
+        help="Position of logo on splash screen (default: snap setting or center)",
         required=False,
     )
     parser.add_argument(
@@ -364,6 +379,8 @@ def parse_coreaoke_args() -> argparse.Namespace:
     # Wire CLI args to environment variables for branding/lockdown
     if args.logo_position:
         os.environ["COREAOKE_LOGO_POSITION"] = args.logo_position
+    else:
+        args.logo_position = get_logo_position()
     if args.app_name:
         os.environ["COREAOKE_APP_NAME"] = args.app_name
     if args.app_icon:

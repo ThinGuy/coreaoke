@@ -216,6 +216,7 @@ def main() -> None:
         download_path=args.download_path,
         youtubedl_proxy=args.youtubedl_proxy,
         splash_delay=args.splash_delay,
+        screensaver_timeout=args.screensaver_timeout,
         log_level=args.log_level,
         volume=args.volume,
         normalize_audio=args.normalize_audio,

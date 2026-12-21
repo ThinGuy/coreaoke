@@ -7,8 +7,7 @@ from flask import Flask, request
 
 from coreaoke.lib.current_app import get_karaoke_instance
 
-# Track connected splash screen clients and the elected master
-# Maps session ID to channel name
+# Only main player screens can control playback or inherit it on disconnect.
 splash_connections: dict[str, str] = {}
 master_splash_id: str | None = None
 
@@ -44,7 +43,9 @@ def setup_socket_events(socketio, app: Flask):
 
     @socketio.on("start_song")
     def start_song() -> None:
-        """Handle start_song WebSocket event when playback begins."""
+        """Accept playback acknowledgements only from the elected player."""
+        if request.sid != master_splash_id:
+            return
         k = get_karaoke_instance()
         k.playback_controller.start_song()
 
@@ -59,9 +60,13 @@ def setup_socket_events(socketio, app: Flask):
         """Handle splash screen registration and assign master/slave roles."""
         global master_splash_id, pending_master_timeout
         sid = request.sid
-        channel = (data or {}).get("channel", "main")
-        splash_connections[sid] = channel
-        logging.info(f"Splash screen registered: {sid} (channel={channel})")
+        # Older player clients registered without a payload. Signage clients
+        # may still send a channel, but have no video element to drive playback.
+        if data is not None and (
+            not isinstance(data, dict) or data.get("channel", "main") != "main"
+        ):
+            return
+        splash_connections[sid] = "main"
 
         if master_splash_id is None:
             if pending_master_timeout is not None:
@@ -69,11 +74,11 @@ def setup_socket_events(socketio, app: Flask):
                 pending_master_timeout = None
                 logging.info("Cancelled pending master timeout — new master arrived")
             master_splash_id = sid
-            socketio.emit("splash_role", "master", room=sid)
-            logging.info(f"Master splash screen assigned: {sid}")
-        else:
-            socketio.emit("splash_role", "slave", room=sid)
-            logging.info(f"Slave splash screen assigned: {sid}")
+
+        # Duplicate registration must not demote the current master.
+        role = "master" if sid == master_splash_id else "slave"
+        socketio.emit("splash_role", role, room=sid)
+        logging.info("Splash screen %s registered as %s", sid, role)
 
     @socketio.on("request_sync")
     def request_sync() -> None:
@@ -122,7 +127,7 @@ def setup_socket_events(socketio, app: Flask):
         socketio.emit("credits_overlay")
 
     @socketio.on("disconnect")
-    def handle_disconnect() -> None:
+    def handle_disconnect(reason: str | None = None) -> None:
         """Handle Socket.IO client disconnection and manage splash role handover."""
         global master_splash_id, pending_master_timeout
         sid = request.sid

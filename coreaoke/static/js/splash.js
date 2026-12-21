@@ -1,4 +1,4 @@
-let socket = io();
+const socket = io();
 let mouseTimer = null;
 let cursorVisible = false;
 let nowPlaying = {};
@@ -262,20 +262,20 @@ const handleNowPlayingUpdate = (np) => {
   nowPlaying = np;
   if (np.now_playing) {
 
-    // Handle updating now playing HTML
-    let nowPlayingHtml = `<span>${np.now_playing}</span> `;
-    if (np.now_playing_transpose !== 0) {
-      nowPlayingHtml += `<span class='is-size-6 has-text-success'><b>Key</b>: ${getSemitonesLabel(np.now_playing_transpose)} </span>`;
+    const song = $("#now-playing-song").empty().append($("<span>").text(np.now_playing));
+    const pitch = Number(np.now_playing_transpose);
+    if (Number.isFinite(pitch) && pitch !== 0) {
+      const label = (pitch > 0 ? "+" : "") + pitch + (Math.abs(pitch) === 1 ? " semitone" : " semitones");
+      song.append(" ", $('<span class="is-size-6 has-text-success"><b>Key</b></span>').append(": " + label));
     }
-    $("#now-playing-song").html(nowPlayingHtml);
-    $("#now-playing-singer").html(np.now_playing_user);
+    $("#now-playing-singer").text(np.now_playing_user || "");
     $("#now-playing").fadeIn();
   } else {
     $("#now-playing").fadeOut();
   }
   if (np.up_next) {
-    $("#up-next-song").html(np.up_next);
-    $("#up-next-singer").html(np.next_user);
+    $("#up-next-song").text(np.up_next);
+    $("#up-next-singer").text(np.next_user || "");
     $("#up-next").fadeIn();
   } else {
     $("#up-next").fadeOut();
@@ -387,9 +387,10 @@ const handleQueueUpdate = () => {
     $("#queue-next-singer").text(first.user || "");
     $("#queue-next-up").fadeIn();
     queue.forEach((item, i) => {
-      listEl.append(
-        `<div class="queue-item"><span class="song-title">${i + 1}. ${item.title || ""}</span><span class="singer-name">${item.user || ""}</span></div>`
-      );
+      const row = $('<div class="queue-item">');
+      row.append($('<span class="song-title">').text((i + 1) + ". " + (item.title || "")));
+      row.append($('<span class="singer-name">').text(item.user || ""));
+      listEl.append(row);
     });
   });
 };
@@ -404,6 +405,10 @@ const handleLobbyNowPlaying = (np) => {
     $("#lobby-singer").fadeOut();
     $("#lobby-idle").fadeIn();
   }
+  refreshLobbyCount();
+};
+
+const refreshLobbyCount = () => {
   $.get("/get_queue", (data) => {
     const queue = JSON.parse(data);
     const count = queue.length;
@@ -459,7 +464,7 @@ const setupOverlayMenus = () => {
       $('#menu-container iframe').attr('src', '');
       showMenu = false;
     } else {
-      setUserCookie();
+      // The embedded remote prompts for a name when adding a song.
       $("#menu-container").show();
       $("#menu-container iframe").attr("src", "/");
       showMenu = true;
@@ -595,15 +600,30 @@ const applyPreferencesReset = (defaults) => {
   Object.entries(defaults).forEach(([key, value]) => applyPreferenceUpdate({ key, value }));
 };
 
+// Signage consumes broadcasts only. It must never register a player or
+// bind controls that expect the main channel's video element.
+const setupSignageEvents = () => {
+  if (channelName === "queue") {
+    socket.on("queue_update", handleQueueUpdate);
+    socket.on("now_playing", handleQueueUpdate);
+    socket.on("connect", handleQueueUpdate);
+    if (socket.connected) handleQueueUpdate();
+  } else if (channelName === "lobby") {
+    const refresh = () => $.get("/now_playing", (data) => handleLobbyNowPlaying(JSON.parse(data)));
+    socket.on("queue_update", refreshLobbyCount);
+    socket.on("now_playing", handleLobbyNowPlaying);
+    socket.on("connect", refresh);
+    if (socket.connected) refresh();
+  }
+};
+
 const setupSocketEvents = () => {
   socket.on('connect', () => {
     console.log('Socket connected');
     socket.emit("register_splash", {channel: channelName});
   });
   socket.on('splash_role', (role) => {
-    if (role === "master") {
-      isMaster = true;
-    }
+    isMaster = role === "master";
     console.log("Splash role assigned:", role, isMaster ? "(Master active)" : "(Slave active - read-only)");
   });
   socket.on('connect_error', (error) => {
@@ -611,6 +631,7 @@ const setupSocketEvents = () => {
     flashNotification(CoreaokeConfig.translations.socketConnectionLost, "is-danger");
   });
   socket.on('disconnect', (reason) => {
+    isMaster = false;
     console.warn('Socket disconnected:', reason);
     flashNotification(CoreaokeConfig.translations.socketConnectionLost, "is-danger");
   });
@@ -701,25 +722,6 @@ const setupSocketEvents = () => {
     setTimeout(() => { overlay.fadeOut(500, () => overlay.remove()); }, 5000);
   });
 
-  // Channel-specific event listeners
-  if (channelName === "queue") {
-    socket.on("queue_update", handleQueueUpdate);
-    socket.on("now_playing", () => handleQueueUpdate());
-  }
-  if (channelName === "lobby") {
-    socket.on("now_playing", handleLobbyNowPlaying);
-    socket.on("queue_update", () => {
-      // Refresh song count on queue changes
-      $.get("/get_queue", (data) => {
-        const queue = JSON.parse(data);
-        const count = queue.length;
-        $("#lobby-song-count").text(
-          count === 1 ? "1 song in queue" : count + " songs in queue"
-        );
-      });
-    });
-  }
-
   socket.on("playback_position", (position) => {
     if (!isMaster) {
       const video = getVideoPlayer();
@@ -735,14 +737,11 @@ const setupSocketEvents = () => {
 
 const handleSocketRecovery = () => {
   // A socket may disconnect if the tab is backgrounded for a while
-  // Reconnect and configure event listeners when tab becomes visible again
+  // Reconnect the existing socket to keep the channel-specific listeners.
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === 'visible') {
-      autoplayConfirmed && loadNowPlaying();
-      if (!socket.connected) {
-        socket = io();
-        setupSocketEvents();
-      }
+      if (!socket.connected) socket.connect();
+      if (channelName === "main" && autoplayConfirmed) loadNowPlaying();
     }
   });
 }
@@ -858,10 +857,8 @@ $(function () {
     setupBackgroundMusicPlayer();
     handleUnsupportedBrowser();
     testAutoplayCapability();
-  } else if (channelName === "queue") {
-    handleQueueUpdate();
-  } else if (channelName === "lobby") {
-    $.get("/now_playing", (data) => handleLobbyNowPlaying(JSON.parse(data)));
+  } else {
+    setupSignageEvents();
   }
 
   // Signage-specific setup (works for any channel layout)
@@ -874,12 +871,9 @@ $(function () {
 });
 
 
-// Setup sockets and recovery outside of document ready to prevent race conditions
-setupSocketEvents();
-handleSocketRecovery();
-
-// Fallback: if socket connected before listeners were attached, register now
-if (socket.connected) {
-  console.log('Socket already connected, registering splash...');
-  socket.emit("register_splash", {channel: channelName});
+// Register the player immediately. The signage handlers wait for their DOM.
+if (channelName === "main") {
+  setupSocketEvents();
+  if (socket.connected) socket.emit("register_splash", {channel: channelName});
 }
+handleSocketRecovery();
