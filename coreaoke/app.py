@@ -34,6 +34,7 @@ from coreaoke.lib.branding import get_branding, get_lockdown, get_logo_position
 from coreaoke.routes.admin import admin_bp
 from coreaoke.routes.background_music import background_music_bp
 from coreaoke.routes.batch_song_renamer import batch_song_renamer_bp
+from coreaoke.routes.booth import booth_bp
 from coreaoke.routes.branding import branding_bp
 from coreaoke.routes.controller import controller_bp
 from coreaoke.routes.files import files_bp
@@ -107,6 +108,7 @@ _internal_blueprints = [
     credits_bp,
     docs_bp,
     goodies_bp,
+    booth_bp,
     sbom_bp,
     splash_bp,
     batch_song_renamer_bp,

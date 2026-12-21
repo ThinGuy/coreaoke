@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Photo booth | {{ app_name }}</title>
+  <link rel="icon" href="{{ app_icon_url }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='booth.css') }}">
+  <script defer src="{{ url_for('static', filename='js/booth.js') }}"></script>
+</head>
+<body>
+  <header>
+    <div>
+      <img src="{{ url_for('static', filename='images/ubuntu-cof.svg') }}" alt="" width="30" height="28">
+      <span id="brand">{{ app_name }}</span>
+      <a href="/queue" target="_blank" rel="noopener noreferrer">Song queue
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4 9 15M10 4H4v16h16v-6"/></svg>
+      </a>
+    </div>
+  </header>
+  <main>
+    <section id="stage" aria-label="Photo preview">
+      <div id="welcome">
+        <svg class="music" viewBox="0 0 640 480" aria-hidden="true">
+          <path d="M105 193v-55l52-14v55m-52-29 52-14m360 147v-64l22 8M158 324v-44l14 5"/>
+          <g fill="currentColor">
+            <ellipse cx="94" cy="193" rx="11" ry="8"/><ellipse cx="146" cy="179" rx="11" ry="8"/>
+            <ellipse cx="506" cy="283" rx="11" ry="8"/><ellipse cx="151" cy="324" rx="7" ry="5"/>
+          </g>
+          <path d="M467 106v22m-11-11h22M202 90v15m-7-8h14M439 362v16m-8-8h16"/>
+        </svg>
+        <img id="mascot" src="{{ app_icon_url }}" alt="">
+      </div>
+      <video id="live" autoplay muted playsinline hidden></video>
+      <canvas id="print" role="img" aria-label="Your finished photo" hidden></canvas>
+      <div id="finder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <span id="count" role="status"></span>
+      <span id="progress" hidden></span>
+    </section>
+    <section class="controls">
+      <h1>Photo booth</h1>
+      <div id="setup">
+        <label for="caption">Event name</label>
+        <input id="caption" value="Canonical Sprint" maxlength="40" autocomplete="off">
+        <fieldset id="format">
+          <legend>Photo layout</legend>
+          <div class="layouts">
+            <label><input type="radio" name="layout" value="1" checked>
+              <span><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M2 5h24v18H2zM5 19l6-6 4 4 3-3 5 5"/><circle cx="18" cy="10" r="1"/></svg>Single</span>
+            </label>
+            <label><input type="radio" name="layout" value="3">
+              <span><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M6 2h16v24H6zM6 10h16M6 18h16"/></svg>3-shot strip</span>
+            </label>
+          </div>
+        </fieldset>
+      </div>
+      <p id="status" role="status"></p>
+      <div id="actions">
+        <button type="button" id="start" class="primary" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>
+          Start camera
+        </button>
+        <button type="button" id="take" class="primary" hidden>Take photo</button>
+        <button type="button" id="flip" hidden>Switch camera</button>
+        <button type="button" id="native" class="primary" hidden>Use phone camera</button>
+        <button type="button" id="pick" hidden>Choose photos</button>
+        <input id="phone" type="file" accept="image/*" capture="user" hidden>
+        <input id="files" type="file" accept="image/*" hidden>
+        <a id="save" class="primary" hidden>Save photo</a>
+        <button type="button" id="share" hidden>Share</button>
+        <button type="button" id="again" hidden>Retake</button>
+        <button type="button" id="reset" hidden>Start over</button>
+      </div>
+      <p class="privacy">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>
+        <span>Photos stay on this device until you share them. Coreaoke keeps no copies.</span>
+      </p>
+      <noscript>Enable JavaScript to take photos.</noscript>
+    </section>
+  </main>
+</body>
+</html>

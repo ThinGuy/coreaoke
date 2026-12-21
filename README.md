@@ -100,6 +100,39 @@ sudo snap remove coreaoke
 sudo snap remove coreaoke --purge
 ```
 
+## Canonical Sprint party in a box
+
+Use a laptop on the room network, an HDMI display and speakers. A small USB camera facing
+the group makes the laptop a photo booth. Connect microphones to the room PA or mixer.
+The booth never requests audio.
+
+1. Run Coreaoke and put **/splash** on the projector. Tap to enable audio if prompted.
+   Queue a local song and check the speakers before guests arrive.
+2. Have guests join the same network and scan the stage QR code for the phone remote.
+   If guest Wi-Fi isolates devices, use a network that lets guests reach the host.
+3. Open **Photo booth** from the sidebar on the laptop or visit
+   [the local booth](http://127.0.0.1:5555/booth) on the host. It opens separately
+   and never joins the playback session. For a separate camera device use the host's
+   address with trusted HTTPS. On plain LAN HTTP choose existing photos or use the
+   phone's native camera where supported.
+4. Set the event name and choose **Single** or **3-shot strip**. Start the camera,
+   frame everyone in the preview, then press the shutter. Each shot has a three-second
+   countdown. Imported photos use the same centered 4:3 crop.
+5. Save a PNG, or use the device's share sheet when offered. **Done & clear** clears
+   the preview, as does a 90-second timeout. Downloads and camera-roll originals
+   remain on the device. On a shared laptop, avoid saving guest photos in Downloads.
+
+The camera stops after capture, on cancellation or when the tab is hidden.
+There is no upload endpoint or server gallery. Lockdown hides the link and blocks
+the booth route. The browser handles camera permissions independently of the snap.
+
+### Room check
+
+- Open the lobby and queue screens before the stage. Only the stage should advance songs.
+- Try a transposed track, open the booth, take a strip and check that playback continues.
+- Deny camera permission and try choosing a photo. Clear the preview before the next guest.
+- Close the active stage with a second stage connected. Check that the remaining player takes over.
+
 ## Digital Signage
 
 Connect additional screens to dedicated display channels:
