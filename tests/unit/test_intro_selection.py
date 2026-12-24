@@ -8,11 +8,15 @@ from coreaoke.lib import get_platform
 def test_select_installed_costume(tmp_path):
     default = tmp_path / "bg-video.mp4"
     gaga = tmp_path / "bg-video-gaga.mp4"
+    powers = tmp_path / "bg-video-powers.mp4"
     default.touch()
     gaga.touch()
+    powers.touch()
     with patch.object(get_platform, "get_bg_video_path", return_value=str(default)):
         assert get_platform.select_intro(str(default), "gaga") == "gaga"
-        assert get_platform.select_intro(str(default), "stardust") in {"elvobis", "gaga"}
+        assert get_platform.select_intro(str(default), "powers") == "powers"
+        assert get_platform.intro_video_path(str(default), "powers") == str(powers)
+        assert get_platform.select_intro(str(default), "stardust") in {"elvobis", "gaga", "powers"}
         assert get_platform.intro_video_path(str(default), "gaga") == str(gaga)
         assert get_platform.intro_video_path(str(default), "mercury") == str(default)
         assert get_platform.intro_video_path(str(default), "../../secret") == str(default)

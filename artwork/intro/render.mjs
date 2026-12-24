@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { costume, stageBackdrop, wardrobe } from './wardrobe.mjs';
 
-const asset = name => 'data:image/' + (name.endsWith('.svg') ? 'svg+xml' : 'png') +
+const asset = name => 'data:image/' + (name.endsWith('.svg') ? 'svg+xml' : name.endsWith('.jpg') ? 'jpeg' : 'png') +
     ';base64,' + fs.readFileSync(new URL(name, import.meta.url)).toString('base64');
 const out = process.argv[2];
 if (!out) throw new Error('Specify a frame output directory');
@@ -9,6 +9,7 @@ fs.mkdirSync(out, { recursive: true });
 const performer = process.argv[3] || 'elvobis';
 if (!Object.hasOwn(wardrobe, performer)) throw new Error('Unknown performer: ' + performer);
 const stageOnly = process.argv[4] === '--stage-only';
+const powersCard = performer === 'powers' ? asset('obehave-stage.jpg') : null;
 
 const logo = asset('ubuntu-core-white.svg');
 const wink = asset('obi-wink.png');
@@ -68,9 +69,9 @@ function back(painting, cover, wave, stride) {
 function front(shy = 0, stage = 0, beat = 0, stride = 0) {
     const outfit = wardrobe[performer];
     const leftX = stage ? (performer === 'mercury' ? 58 + 9*Math.sin(beat) :
-        performer === 'gaga' ? 33 + 12*Math.sin(beat) : 43 + Math.sin(beat)*10) : 43;
+        performer === 'powers' ? 42 + 12*Math.sin(beat) : performer === 'gaga' ? 33 + 12*Math.sin(beat) : 43 + Math.sin(beat)*10) : 43;
     const leftY = stage ? (performer === 'mercury' ? 91 + 24*Math.sin(beat) :
-        performer === 'gaga' ? 176 + 21*Math.sin(beat) : 211+Math.sin(beat)*8) : 224;
+        performer === 'powers' ? 120 + 18*Math.sin(beat) : performer === 'gaga' ? 176 + 21*Math.sin(beat) : 211+Math.sin(beat)*8) : 224;
     const rightX = stage ? 240 : 277;
     const rightY = stage ? 145+Math.sin(beat)*5 : 225;
     return `<g>
@@ -92,7 +93,7 @@ function front(shy = 0, stage = 0, beat = 0, stride = 0) {
       <ellipse cx="226" cy="133" rx="11" ry="5" fill="#f09a85"/>
     </g>` : ''}
     ${stage ? costume(performer) : ''}
-    ${stage ? `<path d="M92 188Q67 194 ${leftX} ${leftY}" fill="none" stroke="${outfit.sleeve}" stroke-width="14" stroke-linecap="round"/>${hand(leftX,leftY)}
+    ${stage ? `<path d="M92 188Q67 194 ${leftX} ${leftY}" fill="none" stroke="${outfit.sleeve}" stroke-width="14" stroke-linecap="round"/>${performer==='powers'? `<g transform="translate(${leftX} ${leftY+11})"><circle r="12" fill="#fff6e7" stroke="#d3b8b2" stroke-width="1.5"/><path d="M-12 3Q-5 12 0 6Q5 12 12 3" fill="none" stroke="#d3b8b2" stroke-width="1.5"/></g>` : ''}${hand(leftX,leftY)}
     <path d="M231 190Q265 185 ${rightX} ${rightY}" fill="none" stroke="${outfit.sleeve}" stroke-width="14" stroke-linecap="round"/>${hand(rightX,rightY)}${mic(rightX-1,rightY-20)}` :
      arm(92,191,leftX,leftY)+arm(232,191,rightX,rightY)}
     </g>`;
@@ -170,7 +171,7 @@ for (let i=stageOnly?240:0; i<348; i++) {
         const beat=(t-11.15)*4.2;
         const x=mix(-360,449,entry) + (performer==='gaga'?Math.sin(beat)*15:0);
         const y=363+Math.sin(beat)*6;
-        const lean=performer==='stardust'?Math.sin(beat)*11+4:Math.sin(beat)*5;
+        const lean=performer==='stardust'?Math.sin(beat)*11+4:performer==='powers'?Math.sin(beat)*9:Math.sin(beat)*5;
         scene=`<g opacity="${q*(1-ease((t-14.15)/.35))}">
         ${performer==='elvobis'? `<rect width="1280" height="720" fill="#090707"/>
         <ellipse cx="640" cy="450" rx="630" ry="480" fill="url(#spot)"/>
@@ -181,6 +182,10 @@ for (let i=stageOnly?240:0; i<348; i++) {
         <ellipse cx="640" cy="665" rx="235" ry="27" fill="#110b09"/>
         <g transform="translate(${x} ${y}) scale(1.14) rotate(${lean} 160 135)">${front(0,1,beat,Math.sin(beat)*9)}</g>
         </g>`;
+        if (powersCard && t>=12.65) {
+            const reveal=ease((t-12.65)/.5)*(1-ease((t-14.15)/.35));
+            scene+=`<g opacity="${reveal}"><image width="1280" height="720" preserveAspectRatio="xMidYMid meet" xlink:href="${powersCard}"/></g>`;
+        }
     }
     const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="720" viewBox="0 0 1280 720">
     <defs>

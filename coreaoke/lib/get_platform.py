@@ -200,6 +200,7 @@ INTRO_FILES = {
     "gaga": "bg-video-gaga.mp4",
     "mercury": "bg-video-mercury.mp4",
     "stardust": "bg-video-stardust.mp4",
+    "powers": "bg-video-powers.mp4",
 }
 
 

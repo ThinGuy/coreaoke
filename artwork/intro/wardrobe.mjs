@@ -3,7 +3,8 @@ export const wardrobe = Object.freeze({
     elvobis: { title: 'ELVOBIS', subtitle: '', sleeve: '#f4eddf', trousers: '#eeece4', shoes: '#f5f2ea', glow: '#ff3e1d', accent: '#ffc275', background: '#090707' },
     gaga: { title: 'LADY ObOb', subtitle: 'PORTS THIS WAY', sleeve: '#dddbea', trousers: '#1a172a', shoes: '#e1e2f0', glow: '#ff59cf', accent: '#f5d7ff', background: '#10091b' },
     mercury: { title: 'OBI MERCURY', subtitle: '', sleeve: '#f4c42e', trousers: '#f4f1eb', shoes: '#f7f5e9', glow: '#feba42', accent: '#fff2b0', background: '#180c08' },
-    stardust: { title: 'OBI STARDUST', subtitle: '', sleeve: '#51b6df', trousers: '#d4d8ff', shoes: '#ff7079', glow: '#43bfff', accent: '#ffd2f2', background: '#080e24' }
+    stardust: { title: 'OBI STARDUST', subtitle: '', sleeve: '#51b6df', trousers: '#d4d8ff', shoes: '#ff7079', glow: '#43bfff', accent: '#ffd2f2', background: '#080e24' },
+    powers: { title: 'OBehave!', subtitle: 'OBI POWERS', sleeve: '#1c35ab', trousers: '#171c64', shoes: '#fff3dc', glow: '#f42678', accent: '#ffe2b4', background: '#390c31' }
 });
 
 function facets() {
@@ -21,6 +22,17 @@ function facets() {
 }
 
 export function costume(name) {
+    if (name === 'powers') {
+        return `<path d="M91 165L122 160L160 174L200 160L232 165L241 222L185 226L160 213L134 226L82 222Z" fill="#1b2894" stroke="#0d165c" stroke-width="2"/>
+        <path d="M124 161L98 172L126 180L115 191L153 209L160 174M200 161L226 172L198 180L209 191L171 209L160 174" fill="#283fba" stroke="#fae5b6" stroke-width="2.8" stroke-linejoin="round"/>
+        <path d="M148 163Q160 158 172 163L178 185Q177 191 169 188Q176 197 171 201Q161 206 150 201Q144 197 150 190Q139 193 140 185Z" fill="#fff6e7" stroke="#d3b8b2" stroke-width="1.5"/>
+        <path d="M155 166L147 183M160 165V185M165 166L172 183M151 189Q160 193 169 189M151 198Q160 202 169 198" stroke="#d3b8b2" fill="none" stroke-width="1.5"/>
+        ${[185,201,216].map(y=>`<circle cx="113" cy="${y}" r="4" fill="#fbd185" stroke="#9b6a35"/><circle cx="208" cy="${y}" r="4" fill="#fbd185" stroke="#9b6a35"/>`).join('')}
+        <path d="M66 99H83M237 99H257M146 96Q160 88 174 96" stroke="#19171b" stroke-width="8" stroke-linecap="round"/>
+        <rect x="78" y="77" width="72" height="52" rx="11" fill="#ffffff" fill-opacity=".035" stroke="#19171b" stroke-width="8"/>
+        <rect x="170" y="77" width="72" height="52" rx="11" fill="#ffffff" fill-opacity=".035" stroke="#19171b" stroke-width="8"/>
+        <path d="M86 86L99 82M178 86L191 82" stroke="#fff" opacity=".6" stroke-width="3" stroke-linecap="round"/>`;
+    }
     if (name === 'gaga') {
         return `<defs><clipPath id="disco-suit"><path d="M91 162L125 157L160 174L196 157L232 162L221 219H101Z"/></clipPath></defs>
         <path d="M85 170L66 137L125 158L160 174L196 158L253 137L238 170L221 219H101Z" fill="#c7c9e4" stroke="#f7f3ff" stroke-width="2"/>
@@ -54,7 +66,33 @@ export function costume(name) {
     <circle cx="160" cy="214" r="3" fill="#b4ada0"/>`;
 }
 
+function modStage(time) {
+    const colours = ['#ed2671','#ff6b16','#ffe2b4','#2448aa','#7f255e'];
+    const rings = Array.from({length: 8}, (_,i) => {
+        const rx = 620-i*65, ry = 490-i*52;
+        return `<ellipse cx="640" cy="432" rx="${rx}" ry="${ry}" fill="${colours[i%colours.length]}"/>`;
+    }).join('');
+    const sides = [0,1].map(i=>`<g transform="translate(${i?1280:0} 0) scale(${i?-1:1} 1)">
+      <path d="M0 130Q260 105 300 300Q325 453 175 455Q70 450 110 350Q139 284 192 331Q212 363 180 378" fill="none" stroke="#ff6b16" stroke-width="48"/>
+      <path d="M0 550Q290 560 340 365Q365 239 225 222" fill="none" stroke="#2448aa" stroke-width="70"/>
+      <path d="M0 600Q110 440 235 535Q285 584 390 619" fill="none" stroke="#ed2671" stroke-width="55"/>
+      </g>`).join('');
+    const sweep=40*Math.sin(time*1.4);
+    return `<rect width="1280" height="720" fill="#390c31"/>
+    ${rings}${sides}
+    <path d="M130 0L${50+sweep} 580H${580+sweep}Z M1150 0L${700-sweep} 580H${1240-sweep}Z" fill="#ffe2b4" opacity=".13"/>
+    <g font-family="DejaVu Serif, serif" font-weight="bold" text-anchor="middle">
+      <text x="640" y="163" font-size="140" fill="#ff6b16" stroke="#ff6b16" stroke-width="15" transform="translate(4 6)">OBehave!</text>
+      <text x="640" y="163" font-size="140" fill="#ffe2b4" stroke="#390c31" stroke-width="4">OBehave!</text>
+      <rect x="478" y="187" width="324" height="55" rx="27" fill="#390c31" stroke="#ff6b16" stroke-width="3"/>
+      <text x="640" y="225" font-size="31" fill="#ffe2b4">OBI POWERS</text>
+    </g>
+    <rect y="579" width="1280" height="141" fill="#5c164d"/>
+    ${[0,1,2].map(i=>`<ellipse cx="640" cy="650" rx="${530-i*120}" ry="${83-i*22}" fill="${colours[i]}"/>`).join('')}`;
+}
+
 export function stageBackdrop(name, time) {
+    if (name === 'powers') return modStage(time);
     const { title, subtitle, glow, accent, background } = wardrobe[name];
     const stars = Array.from({length: 32}, (_, i) => {
         const x = 58+(i*193+i*i*29)%1160, y=64+(i*89+i*i*43)%480;
