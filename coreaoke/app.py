@@ -28,6 +28,7 @@ from coreaoke.lib.get_platform import (
     has_js_runtime,
     is_windows,
     is_builtin_intro,
+    select_intro,
 )
 from coreaoke.lib.song_manager import SongManager
 from coreaoke.lib.youtube_dl import upgrade_youtubedl
@@ -162,6 +163,7 @@ def inject_player_vars() -> dict:
             "player_hide_url": k.hide_url,
             "player_has_bg_video": k.bg_video_path is not None and not k.disable_bg_video,
             "player_builtin_intro": is_builtin_intro(k.bg_video_path),
+            "player_intro": select_intro(k.bg_video_path, request.args.get("intro")),
         }
     except (RuntimeError, AttributeError):
         return {

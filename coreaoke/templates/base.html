@@ -673,7 +673,7 @@
     {% if player_has_bg_video %}
     <video class="player-bg-video" autoplay muted loop playsinline webkit-playsinline{% if player_builtin_intro %} style="object-fit:contain;background:#262626"{% endif %}
            poster="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=">
-      <source src="{{ url_for('stream.stream_bg_video') }}" type="video/mp4" />
+      <source src="{{ url_for('stream.stream_bg_video', intro=player_intro | default(none)) }}" type="video/mp4" />
     </video>
     {% endif %}
 

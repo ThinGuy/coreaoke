@@ -2,6 +2,7 @@
 
 import os
 import platform
+import random
 import shutil
 import sys
 
@@ -192,6 +193,36 @@ def is_builtin_intro(path: str | None) -> bool:
     """Identify the packaged intro rather than a custom event background."""
     default = get_bg_video_path()
     return bool(path and default and os.path.realpath(path) == os.path.realpath(default))
+
+
+INTRO_FILES = {
+    "elvobis": "bg-video.mp4",
+    "gaga": "bg-video-gaga.mp4",
+    "mercury": "bg-video-mercury.mp4",
+    "stardust": "bg-video-stardust.mp4",
+}
+
+
+def select_intro(path: str | None, requested: str | None = None) -> str | None:
+    """Choose an installed costume once per page load; leave custom media alone."""
+    if not is_builtin_intro(path) or path is None:
+        return None
+    directory = os.path.dirname(path)
+    available = [
+        name for name, filename in INTRO_FILES.items()
+        if os.path.isfile(os.path.join(directory, filename))
+    ]
+    if requested in available:
+        return requested
+    return random.choice(available) if available else None
+
+
+def intro_video_path(path: str | None, costume: str | None) -> str | None:
+    """Resolve a fixed, allowlisted costume filename for consistent range requests."""
+    if path is None or not is_builtin_intro(path) or costume not in INTRO_FILES:
+        return path
+    candidate = os.path.join(os.path.dirname(path), INTRO_FILES[costume])
+    return candidate if os.path.isfile(candidate) else path
 
 
 def is_running_in_docker():

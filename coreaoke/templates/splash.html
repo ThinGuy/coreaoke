@@ -46,6 +46,7 @@
     const CoreaokeConfig = {
       hasBgVideo: "{{ has_bg_video }}" == 'True',
       builtinIntro: {{ builtin_intro | default(false) | tojson }},
+      backgroundVideoUrl: {{ url_for("stream.stream_bg_video", intro=player_intro | default(none)) | tojson }},
       disableScore: "{{ disable_score }}" == 'True',
       bgMusicVolume: "{{ bg_music_volume }}" * 1,
       disableBgMusic: "{{ disable_bg_music }}" == 'True',

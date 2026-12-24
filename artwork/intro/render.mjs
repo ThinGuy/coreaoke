@@ -1,10 +1,14 @@
 import fs from 'node:fs';
+import { costume, stageBackdrop, wardrobe } from './wardrobe.mjs';
 
 const asset = name => 'data:image/' + (name.endsWith('.svg') ? 'svg+xml' : 'png') +
     ';base64,' + fs.readFileSync(new URL(name, import.meta.url)).toString('base64');
 const out = process.argv[2];
 if (!out) throw new Error('Specify a frame output directory');
 fs.mkdirSync(out, { recursive: true });
+const performer = process.argv[3] || 'elvobis';
+if (!Object.hasOwn(wardrobe, performer)) throw new Error('Unknown performer: ' + performer);
+const stageOnly = process.argv[4] === '--stage-only';
 
 const logo = asset('ubuntu-core-white.svg');
 const wink = asset('obi-wink.png');
@@ -62,17 +66,20 @@ function back(painting, cover, wave, stride) {
 }
 
 function front(shy = 0, stage = 0, beat = 0, stride = 0) {
-    const leftX = stage ? 43 + Math.sin(beat)*10 : 43;
-    const leftY = stage ? 211+Math.sin(beat)*8 : 224;
+    const outfit = wardrobe[performer];
+    const leftX = stage ? (performer === 'mercury' ? 58 + 9*Math.sin(beat) :
+        performer === 'gaga' ? 33 + 12*Math.sin(beat) : 43 + Math.sin(beat)*10) : 43;
+    const leftY = stage ? (performer === 'mercury' ? 91 + 24*Math.sin(beat) :
+        performer === 'gaga' ? 176 + 21*Math.sin(beat) : 211+Math.sin(beat)*8) : 224;
     const rightX = stage ? 240 : 277;
     const rightY = stage ? 145+Math.sin(beat)*5 : 225;
     return `<g>
     <path d="M130 54V21 M190 54V21" stroke="#252525" stroke-width="9" stroke-linecap="round"/>
     <circle cx="130" cy="20" r="11" fill="#242424" stroke="#555"/>
     <circle cx="190" cy="20" r="11" fill="#242424" stroke="#555"/>
-    <path d="M132 218 Q125 238 ${115+stride} 254 M189 218 Q190 240 ${205-stride} 254" stroke="${stage?'#eeece4':'#242424'}" stroke-width="23" stroke-linecap="round"/>
-    <ellipse cx="${111+stride}" cy="257" rx="23" ry="10" fill="${stage?'#f5f2ea':'#181818'}" stroke="#555"/>
-    <ellipse cx="${209-stride}" cy="257" rx="23" ry="10" fill="${stage?'#f5f2ea':'#181818'}" stroke="#555"/>
+    <path d="M132 218 Q125 238 ${115+stride} 254 M189 218 Q190 240 ${205-stride} 254" stroke="${stage?outfit.trousers:'#242424'}" stroke-width="23" stroke-linecap="round"/>
+    <ellipse cx="${111+stride}" cy="257" rx="23" ry="10" fill="${stage?outfit.shoes:'#181818'}" stroke="#555"/>
+    <ellipse cx="${209-stride}" cy="257" rx="23" ry="10" fill="${stage?outfit.shoes:'#181818'}" stroke="#555"/>
     <g clip-path="url(#sprite)">${image(stage && Math.sin(beat)>0 ? laugh : wink)}</g>
     ${shy ? `<g opacity="${shy}">
       <rect x="64" y="59" width="196" height="88" rx="23" fill="#262626"/>
@@ -84,12 +91,9 @@ function front(shy = 0, stage = 0, beat = 0, stride = 0) {
       <ellipse cx="94" cy="133" rx="11" ry="5" fill="#f09a85"/>
       <ellipse cx="226" cy="133" rx="11" ry="5" fill="#f09a85"/>
     </g>` : ''}
-    ${stage ? `<path d="M91 164L124 161L160 186L190 161L232 164V219H91Z" fill="#fff8e9" stroke="#c8c0b1" stroke-width="1.5"/>
-    <path d="M124 163L160 185L143 205L111 168M190 163L160 185L177 205L204 168" fill="#e6dfd0" stroke="#c2baae" stroke-width="1.5"/>
-    <path d="M155 179H165L168 200L160 211L152 200Z" fill="#282828"/>
-    <circle cx="160" cy="214" r="3" fill="#b4ada0"/>` : ''}
-    ${stage ? `<path d="M92 188Q67 194 ${leftX} ${leftY}" fill="none" stroke="#f4eddf" stroke-width="14" stroke-linecap="round"/>${hand(leftX,leftY)}
-    <path d="M231 190Q265 185 ${rightX} ${rightY}" fill="none" stroke="#f4eddf" stroke-width="14" stroke-linecap="round"/>${hand(rightX,rightY)}${mic(rightX-1,rightY-20)}` :
+    ${stage ? costume(performer) : ''}
+    ${stage ? `<path d="M92 188Q67 194 ${leftX} ${leftY}" fill="none" stroke="${outfit.sleeve}" stroke-width="14" stroke-linecap="round"/>${hand(leftX,leftY)}
+    <path d="M231 190Q265 185 ${rightX} ${rightY}" fill="none" stroke="${outfit.sleeve}" stroke-width="14" stroke-linecap="round"/>${hand(rightX,rightY)}${mic(rightX-1,rightY-20)}` :
      arm(92,191,leftX,leftY)+arm(232,191,rightX,rightY)}
     </g>`;
 }
@@ -113,7 +117,7 @@ function lights(level) {
     <path d="${marquee}" fill="none" stroke="#ffc275" stroke-width="6" stroke-linecap="round" stroke-dasharray="0.5 20"/></g>`;
 }
 
-for (let i=0; i<348; i++) {
+for (let i=stageOnly?240:0; i<348; i++) {
     const t=i/24;
     const paint=clamp((t-2.2)/3.0);
     let scene='';
@@ -164,16 +168,18 @@ for (let i=0; i<348; i++) {
         const q=ease((t-10)/.65);
         const entry=ease((t-10.25)/.9);
         const beat=(t-11.15)*4.2;
-        const x=mix(-360,449,entry), y=363+Math.sin(beat)*6;
+        const x=mix(-360,449,entry) + (performer==='gaga'?Math.sin(beat)*15:0);
+        const y=363+Math.sin(beat)*6;
+        const lean=performer==='stardust'?Math.sin(beat)*11+4:Math.sin(beat)*5;
         scene=`<g opacity="${q*(1-ease((t-14.15)/.35))}">
-        <rect width="1280" height="720" fill="#090707"/>
+        ${performer==='elvobis'? `<rect width="1280" height="720" fill="#090707"/>
         <ellipse cx="640" cy="450" rx="630" ry="480" fill="url(#spot)"/>
-        <g transform="translate(0 0)">${lights(.95)}</g>
+        <g>${lights(.95)}</g>
         <g clip-path="url(#floor)" opacity=".32" transform="translate(0 1)">
           <g transform="translate(0 1120) scale(1 -1)" filter="url(#reflection)">${lights(1)}</g>
-        </g>
+        </g>` : stageBackdrop(performer,t)}
         <ellipse cx="640" cy="665" rx="235" ry="27" fill="#110b09"/>
-        <g transform="translate(${x} ${y}) scale(1.14) rotate(${Math.sin(beat)*5} 160 135)">${front(0,1,beat,Math.sin(beat)*9)}</g>
+        <g transform="translate(${x} ${y}) scale(1.14) rotate(${lean} 160 135)">${front(0,1,beat,Math.sin(beat)*9)}</g>
         </g>`;
     }
     const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="720" viewBox="0 0 1280 720">
@@ -187,5 +193,5 @@ for (let i=0; i<348; i++) {
     </defs>
     <rect width="1280" height="720" fill="#080707"/>
     ${scene}</svg>`;
-    fs.writeFileSync(out+'/'+String(i).padStart(4,'0')+'.svg',svg);
+    fs.writeFileSync(out+'/'+String(stageOnly?i-240:i).padStart(4,'0')+'.svg',svg);
 }

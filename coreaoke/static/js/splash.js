@@ -182,7 +182,7 @@ const playBGVideo = async (play) => {
     if (!autoplayConfirmed) return;
 
     if (isMediaPlaying(bgVideo)) return;
-    $("#bg-video").attr("src", "/stream/bg_video");
+    $("#bg-video").attr("src", CoreaokeConfig.backgroundVideoUrl);
     if (bgVideo.readyState <= 2) await bgVideo.load();
     bgVideo.play().then(() => {
       if (CoreaokeConfig.builtinIntro) $("#logo-container").hide();
