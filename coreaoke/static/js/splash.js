@@ -26,6 +26,10 @@ let isMaster = false;
 let uiScale = null;
 let clockIntervalId = null;
 const channelName = CoreaokeConfig.channel || "main";
+const isStage = channelName === "main";
+const displayRole = CoreaokeConfig.mirror ? "mirror" : "primary";
+const registerDisplay = () => socket.emit("register_splash", {channel: channelName, role: displayRole});
+let pendingPosition = null;
 
 // Browser detection
 const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
@@ -103,11 +107,13 @@ const hideVideo = () => {
   $("#video-container").hide();
 }
 
-const endSong = async (reason = null, showScore = false) => {
-  if (showScore && !CoreaokeConfig.disableScore) {
+const endSong = async (reason = null, showScore = false, notifyServer = true) => {
+  const endingUrl = currentVideoUrl;
+  if (isMaster && showScore && !CoreaokeConfig.disableScore) {
     isScoreShown = true;
     await startScore("/static/");
     isScoreShown = false;
+    if (currentVideoUrl !== endingUrl) return;
   }
   currentVideoUrl = null;
   if (hlsInstance) {
@@ -116,10 +122,12 @@ const endSong = async (reason = null, showScore = false) => {
   }
   const video = getVideoPlayer();
   video.pause();
+  video.removeAttribute("src");
+  pendingPosition = null;
   $("#video-source").attr("src", "");
   video.load();
   hideVideo();
-  if (isMaster) {
+  if (isMaster && notifyServer) {
     socket.emit("end_song", reason);
   } else {
     console.log("Slave active (read-only): skipping end_song emission");
@@ -145,7 +153,8 @@ const getNextBgMusicSong = () => {
 const playBGMusic = async (play) => {
   const audio = getBackgroundMusicPlayer();
   if (play) {
-    if (CoreaokeConfig.disableBgMusic) return;
+    if (!isMaster || CoreaokeConfig.disableBgMusic) return;
+    audio.muted = false;
     if (!autoplayConfirmed) return;
     if (bg_playlist.length === 0) return;
 
@@ -158,6 +167,7 @@ const playBGMusic = async (play) => {
     $(audio).animate({ volume: CoreaokeConfig.bgMusicVolume }, 2000);
   } else {
     if (audio) {
+      if (!isMaster) audio.muted = true;
       $(audio).animate({ volume: 0 }, 2000, () => audio.pause());
     }
   }
@@ -174,12 +184,15 @@ const playBGVideo = async (play) => {
     if (isMediaPlaying(bgVideo)) return;
     $("#bg-video").attr("src", "/stream/bg_video");
     if (bgVideo.readyState <= 2) await bgVideo.load();
-    bgVideo.play().catch(() => console.log("Autoplay blocked (video)"));
-    bgVideoContainer.fadeIn(2000);
+    bgVideo.play().then(() => {
+      if (CoreaokeConfig.builtinIntro) $("#logo-container").hide();
+      bgVideoContainer.fadeIn(2000);
+    }).catch(() => console.log("Autoplay blocked (video)"));
   } else {
-    if (bgVideo && isMediaPlaying(bgVideo)) {
+    if (bgVideo) {
       bgVideo.pause();
       bgVideoContainer.fadeOut(2000);
+      if (CoreaokeConfig.builtinIntro) $("#logo-container").show();
     }
   }
 }
@@ -288,6 +301,7 @@ const handleNowPlayingUpdate = (np) => {
   updateBackgroundMediaState();
 
   const video = getVideoPlayer();
+  if (!video || !autoplayConfirmed) return;
 
   // Setup ASS subtitle file if found
   const subtitleUrl = np.now_playing_subtitle_url;
@@ -316,26 +330,38 @@ const handleNowPlayingUpdate = (np) => {
     } catch (e) { console.error(e); }
   }
 
+  if (np.now_playing_url && np.now_playing_url === currentVideoUrl) {
+    if (np.is_paused && !video.paused) video.pause();
+    else if (!np.is_paused && video.paused && !video.ended) video.play().catch(err => console.warn("Resume failed:", err));
+  }
+  if (!np.now_playing_url && currentVideoUrl) {
+    endSong(null, false, false);
+    return;
+  }
   if (np.now_playing_url && np.now_playing_url !== currentVideoUrl) {
     currentVideoUrl = np.now_playing_url;
     const streamUrl = np.now_playing_url;
-    $("#video-source").attr("src", "");
+    if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
+    pendingPosition = Number.isFinite(np.now_playing_position) ? np.now_playing_position : null;
+    video.removeAttribute("src");
+    video.muted = !isMaster;
+    $("#video-source").removeAttr("src");
     video.load();
-    $("#video-source").attr("src", streamUrl);
 
     if (streamUrl.endsWith('.m3u8')) {
-      const useNativeHLS = video.canPlayType('application/vnd.apple.mpegurl') && !isChrome && !isEdge && !isMobileSafari;
+      const useNativeHLS = video.canPlayType('application/vnd.apple.mpegurl');
       if (useNativeHLS) {
         video.src = streamUrl;
+        video.load();
       } else {
-        if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
-        hlsInstance = new Hls({ startPosition: 0 });
+        hlsInstance = new Hls({ startPosition: pendingPosition ?? 0 });
         hlsInstance.loadSource(streamUrl);
         hlsInstance.attachMedia(video);
       }
+    } else {
+      video.src = streamUrl;
+      video.load();
     }
-
-    video.load();
     if (volume !== np.volume) {
       volume = np.volume;
       video.volume = volume;
@@ -351,18 +377,9 @@ const handleNowPlayingUpdate = (np) => {
 
     $("#video-container").show();
 
-    video.play().catch(err => {
-      console.error('Play failed:', err);
-      // Retry once if it was an autoplay block
-      setTimeout(() => video.play(), 1000);
-    });
+    if (!np.is_paused) video.play().catch(err => console.error("Play failed:", err));
 
-    if (np.now_playing_position && isMediaPlaying(video)) {
-      if (Math.abs(video.currentTime - np.now_playing_position) > 2) {
-        console.log("Syncing to server position:", np.now_playing_position);
-        video.currentTime = np.now_playing_position;
-      }
-    }
+    if (video.readyState >= 1) syncPendingPosition();
 
     setTimeout(() => {
       if (!isMediaPlaying(video) && !video.paused) {
@@ -472,13 +489,31 @@ const setupOverlayMenus = () => {
   });
 }
 
+const syncPendingPosition = () => {
+  const video = getVideoPlayer();
+  if (pendingPosition === null || !video || video.readyState < 1) return;
+  try {
+    if (video.seekable.length && pendingPosition >= video.seekable.start(0) &&
+        pendingPosition <= video.seekable.end(video.seekable.length - 1)) {
+      video.currentTime = pendingPosition;
+      pendingPosition = null;
+    }
+  } catch (err) { console.warn("Display sync waiting for seekable media", err); }
+};
+
 const setupVideoPlayer = () => {
   $('#video-container').hide();
   const video = getVideoPlayer();
+  video.muted = !isMaster;
+  video.addEventListener("loadedmetadata", syncPendingPosition);
+  video.addEventListener("progress", syncPendingPosition);
   video.addEventListener("play", () => {
     $("#video-container").show();
     if (isMaster) {
-      setTimeout(() => { socket.emit("start_song") }, 1200);
+      const url = currentVideoUrl;
+      setTimeout(() => {
+        if (isMaster && !video.paused && currentVideoUrl === url) socket.emit("start_song");
+      }, 1200);
     }
   });
 
@@ -598,11 +633,16 @@ const applyPreferencesReset = (defaults) => {
 const setupSocketEvents = () => {
   socket.on('connect', () => {
     console.log('Socket connected');
-    socket.emit("register_splash", {channel: channelName});
+    registerDisplay();
   });
   socket.on('splash_role', (role) => {
-    if (role === "master") {
-      isMaster = true;
+    isMaster = role === "master" && isStage && displayRole === "primary";
+    const video = getVideoPlayer();
+    if (video) video.muted = !isMaster;
+    if (isStage && autoplayConfirmed) {
+      if (!isMaster) playBGMusic(false);
+      else updateBackgroundMediaState(true);
+      loadNowPlaying();
     }
     console.log("Splash role assigned:", role, isMaster ? "(Master active)" : "(Slave active - read-only)");
   });
@@ -611,57 +651,63 @@ const setupSocketEvents = () => {
     flashNotification(CoreaokeConfig.translations.socketConnectionLost, "is-danger");
   });
   socket.on('disconnect', (reason) => {
+    isMaster = false;
+    const video = getVideoPlayer();
+    if (video) video.muted = true;
+    if (isStage) playBGMusic(false);
     console.warn('Socket disconnected:', reason);
     flashNotification(CoreaokeConfig.translations.socketConnectionLost, "is-danger");
   });
-  socket.on('pause', () => {
-    const video = getVideoPlayer();
-    const currVolume = video.volume;
-    if (!video.paused) {
-      $(video).animate({ volume: 0 }, 1000, () => {
+  if (isStage) {
+    socket.on('pause', () => {
+      const video = getVideoPlayer();
+      const currVolume = video.volume;
+      if (!video.paused) {
+        $(video).animate({ volume: 0 }, 1000, () => {
+          video.pause();
+          video.volume = currVolume;
+        });
+      }
+    });
+    socket.on('play', () => {
+      const video = getVideoPlayer();
+      const currVolume = video.volume;
+      if (video.paused && currentVideoUrl) {
+        video.play().catch(err => console.warn("Resume failed:", err));
+        video.volume = 0;
+        $(video).animate({ volume: currVolume }, 1000);
+      }
+    });
+    socket.on('skip', (reason) => {
+      const video = getVideoPlayer();
+      const currVolume = video.volume;
+      if (isMediaPlaying(video)) {
+        $(video).animate({ volume: 0 }, 1000, () => {
+          video.pause();
+          video.volume = currVolume;
+          hideVideo();
+        });
+      } else {
         video.pause();
-        video.volume = currVolume;
-      });
-    }
-  });
-  socket.on('play', () => {
-    const video = getVideoPlayer();
-    const currVolume = video.volume;
-    if (video.paused) {
-      video.play();
-      video.volume = 0;
-      $(video).animate({ volume: currVolume }, 1000);
-    }
-  });
-  socket.on('skip', (reason) => {
-    const video = getVideoPlayer();
-    const currVolume = video.volume;
-    if (isMediaPlaying(video)) {
-      $(video).animate({ volume: 0 }, 1000, () => {
-        video.pause();
-        video.volume = currVolume;
         hideVideo();
-      });
-    } else {
-      video.pause();
-      hideVideo();
-    }
-  });
-  socket.on('volume', (val) => {
-    const video = getVideoPlayer();
-    if (val === "up") {
-      video.volume = Math.min(1, video.volume + 0.1);
-    } else if (val === "down") {
-      video.volume = Math.max(0, video.volume - 0.1);
-    } else {
-      video.volume = val;
-    }
-  });
-  socket.on('restart', () => {
-    const video = getVideoPlayer();
-    video.currentTime = 0;
-    if (video.paused) video.play();
-  });
+      }
+    });
+    socket.on('volume', (val) => {
+      const video = getVideoPlayer();
+      if (val === "up") {
+        video.volume = Math.min(1, video.volume + 0.1);
+      } else if (val === "down") {
+        video.volume = Math.max(0, video.volume - 0.1);
+      } else {
+        video.volume = val;
+      }
+    });
+    socket.on('restart', () => {
+      const video = getVideoPlayer();
+      video.currentTime = 0;
+      if (video.paused && currentVideoUrl) video.play().catch(err => console.warn("Restart failed:", err));
+    });
+  }
   socket.on("notification", (data) => {
     const notification = data.split("::");
     const message = notification[0];
@@ -671,9 +717,11 @@ const setupSocketEvents = () => {
       socket.emit("clear_notification");
     }
   });
-  socket.on("now_playing", handleNowPlayingUpdate);
-  socket.on("preferences_update", applyPreferenceUpdate);
-  socket.on("preferences_reset", applyPreferencesReset);
+  if (isStage) {
+    socket.on("now_playing", handleNowPlayingUpdate);
+    socket.on("preferences_update", applyPreferenceUpdate);
+    socket.on("preferences_reset", applyPreferencesReset);
+  }
   socket.on("score_phrases_update", (phrases) => { scoreReviews = phrases; });
   socket.on("credits_overlay", (data) => {
     // Remove any existing overlay
@@ -721,13 +769,11 @@ const setupSocketEvents = () => {
   }
 
   socket.on("playback_position", (position) => {
-    if (!isMaster) {
+    if (isStage && !isMaster && Number.isFinite(position)) {
       const video = getVideoPlayer();
-      if (isMediaPlaying(video)) {
-        if (Math.abs(video.currentTime - position) > 2) {
-          console.log("Slave drifting, syncing position to:", position);
-          video.currentTime = position;
-        }
+      if (video && currentVideoUrl && Math.abs(video.currentTime - position) > 0.75) {
+        pendingPosition = position;
+        syncPendingPosition();
       }
     }
   });
@@ -738,11 +784,8 @@ const handleSocketRecovery = () => {
   // Reconnect and configure event listeners when tab becomes visible again
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === 'visible') {
-      autoplayConfirmed && loadNowPlaying();
-      if (!socket.connected) {
-        socket = io();
-        setupSocketEvents();
-      }
+      isStage && autoplayConfirmed && loadNowPlaying();
+      if (!socket.connected) socket.connect();
     }
   });
 }
@@ -806,33 +849,6 @@ const setupSignageBgVideoCycling = () => {
   }
 };
 
-// --- Signage: background sound ---
-const setupSignageBgSound = () => {
-  const sounds = CoreaokeConfig.bgSounds || [];
-  if (sounds.length === 0) return;
-  const channelDir = CoreaokeConfig.signageChannelDir || "";
-  const audioEl = document.getElementById("signage-bg-sound");
-  if (!audioEl) return;
-
-  let currentIndex = 0;
-  const vol = CoreaokeConfig.bgSoundVolume || 0.3;
-  audioEl.volume = vol;
-
-  const playSound = (index) => {
-    const src = `/signage/assets/${channelDir}/bg-sound/${sounds[index]}`;
-    audioEl.src = src;
-    audioEl.load();
-    audioEl.play().catch(() => {});
-  };
-
-  audioEl.addEventListener("ended", () => {
-    currentIndex = (currentIndex + 1) % sounds.length;
-    playSound(currentIndex);
-  });
-
-  playSound(0);
-};
-
 // --- Signage: QR rotation ---
 const setupSignageQrRotation = () => {
   const entries = document.querySelectorAll(".signage-qr-entry");
@@ -857,7 +873,8 @@ $(function () {
     setupVideoPlayer();
     setupBackgroundMusicPlayer();
     handleUnsupportedBrowser();
-    testAutoplayCapability();
+    if (displayRole === "mirror") handleConfirmation();
+    else testAutoplayCapability();
   } else if (channelName === "queue") {
     handleQueueUpdate();
   } else if (channelName === "lobby") {
@@ -867,7 +884,7 @@ $(function () {
   // Signage-specific setup (works for any channel layout)
   if (CoreaokeConfig.signage) {
     setupSignageBgVideoCycling();
-    setupSignageBgSound();
+    // Signage receivers are visual only; the primary stage owns venue audio.
     setupSignageQrRotation();
     if (CoreaokeConfig.showClock) startClock();
   }
@@ -881,5 +898,6 @@ handleSocketRecovery();
 // Fallback: if socket connected before listeners were attached, register now
 if (socket.connected) {
   console.log('Socket already connected, registering splash...');
-  socket.emit("register_splash", {channel: channelName});
+  registerDisplay();
 }
+

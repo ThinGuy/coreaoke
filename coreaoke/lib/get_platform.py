@@ -188,6 +188,13 @@ def get_bg_video_path() -> str | None:
     return None
 
 
+def is_builtin_intro(path: str | None) -> bool:
+    """Identify the packaged intro rather than a custom event background."""
+    default = get_bg_video_path()
+    return bool(path and default and os.path.realpath(path) == os.path.realpath(default))
+
+
 def is_running_in_docker():
     """Check if we're running in a container using existence of /.dockerenv."""
     return os.path.exists("/.dockerenv")
+
