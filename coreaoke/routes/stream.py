@@ -13,6 +13,7 @@ _ = flask_babel.gettext
 
 from coreaoke.lib.current_app import get_karaoke_instance
 from coreaoke.lib.file_resolver import FileResolver, get_tmp_dir
+from coreaoke.lib.get_platform import intro_video_path
 
 stream_bp = Blueprint("stream", __name__)
 
@@ -210,7 +211,7 @@ def stream_full(id):
 def stream_bg_video():
     """Stream the background video file."""
     k = get_karaoke_instance()
-    file_path = k.bg_video_path
+    file_path = intro_video_path(k.bg_video_path, request.args.get("intro"))
     if file_path is not None and os.path.exists(file_path):
         return send_file(os.path.abspath(file_path), mimetype="video/mp4")
     if file_path is not None:
@@ -242,3 +243,4 @@ def stream_subtitle(id):
         k.log_and_send(_("Failed to stream subtitle: ") + str(e), "danger")
         return Response("Subtitle streaming error.", status=500)
     return Response("Subtitle file not found for this stream ID.", status=404)
+

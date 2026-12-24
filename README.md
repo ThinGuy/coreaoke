@@ -106,12 +106,18 @@ Connect additional screens to dedicated display channels:
 
 | URL | Purpose |
 |-----|---------|
-| `/splash` | Main karaoke player |
+| `/splash` or `/display?role=primary` | Primary playback and audio (open one first) |
+| `/display` | Muted synchronized karaoke mirror |
 | `/splash?channel=queue` | Scrolling queue for lobby or waiting area |
 | `/splash?channel=lobby` | Venue entrance — next singer, QR code, song count |
 
-Any browser on any device on the same network can drive a signage screen.
-No client software required.
+Any supported browser on a device on the same network can drive a signage screen.
+No client software or internet access is required for local media. Open one primary
+player, then open any number of muted mirrors, queue or lobby displays. Mirrors do
+not become the primary when the stage disconnects. For a headless installation,
+open the primary player on the device connected to the venue audio system.
+The host dashboard is a muted preview. Open the Displays page at `/displays` for the live connection counts and QR setup links. Test synchronization and autoplay on each
+receiver; native AirPlay and Google Cast adapters are not included yet.
 
 ## Configuration
 
@@ -144,3 +150,4 @@ Snap packaging, UI redesign, branding, and Ubuntu Core integration by
 [ThinGuy](https://github.com/ThinGuy).
 
 Ubuntu Core and snapd by [Canonical](https://canonical.com).
+

@@ -1,12 +1,14 @@
 """Splash screen / player display route."""
 
 import flask_babel
-from flask import jsonify, render_template, request
+from flask import abort, jsonify, render_template, request
 from flask_smorest import Blueprint
 
 from coreaoke import VERSION
 from coreaoke.karaoke import Karaoke
-from coreaoke.lib.current_app import get_karaoke_instance, get_site_name
+from coreaoke.lib.current_app import get_karaoke_instance, get_site_name, is_admin
+from coreaoke.lib.get_platform import is_builtin_intro
+from coreaoke.routes.socket_events import display_summary
 from coreaoke.lib.signage import load_channel
 
 VALID_CHANNELS = {"main", "queue", "lobby"}
@@ -66,12 +68,16 @@ def get_score_phrases():
     return jsonify(_get_active_score_phrases(get_karaoke_instance()))
 
 
+@splash_bp.route("/display")
 @splash_bp.route("/splash")
 def splash():
     """Splash screen / player display for TV output."""
     k = get_karaoke_instance()
     site_name = get_site_name()
     channel = request.args.get("channel", "main")
+    mirror = request.args.get("role") == "mirror" or (
+        request.path == "/display" and request.args.get("role") != "primary"
+    )
 
     # Try loading a directory-based signage channel first
     signage = load_channel(channel) if channel else None
@@ -114,7 +120,27 @@ def splash():
         disable_score=k.disable_score,
         bg_music_volume=k.bg_music_volume,
         has_bg_video=k.bg_video_path is not None,
+        builtin_intro=is_builtin_intro(k.bg_video_path),
         channel=channel,
+        mirror=mirror or channel != "main",
         version=VERSION,
         **signage_ctx,
     )
+
+
+@splash_bp.route("/displays")
+def displays():
+    """Display setup links for the venue host."""
+    if not is_admin():
+        abort(403)
+    return render_template("displays.html", host_url=get_karaoke_instance().url.rstrip("/"))
+
+
+@splash_bp.route("/displays/status")
+def display_status():
+    """Report connected screens without exposing client session identifiers."""
+    if not is_admin():
+        abort(403)
+    response = jsonify(display_summary())
+    response.headers["Cache-Control"] = "no-store"
+    return response

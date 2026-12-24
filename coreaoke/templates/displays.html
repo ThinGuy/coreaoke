@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Displays | {{ app_name }}</title>
+<style>
+@font-face{font-family:Ubuntu;src:url("{{ url_for('static',filename='fonts/ubuntu-variable.woff2') }}") format("woff2");font-weight:100 800}
+*{box-sizing:border-box}body{margin:0;background:#f7f7f7;color:#262626;font:16px Ubuntu, sans-serif}
+header{background:#262626;color:white;padding:1rem 1.5rem;display:flex;align-items:center;gap:.8rem}
+header img{width:32px;height:32px;object-fit:contain}
+header a{color:white;margin-left:auto}main{max-width:960px;margin:0 auto;padding:2rem 1.2rem}h1,h2{font-weight:300}
+h1{font-size:2.2rem;margin-top:0}h2{font-size:1.5rem;margin:.2rem 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:1rem}
+article{background:white;border:1px solid #ddd;padding:1.2rem}
+article img{display:block;width:128px;height:128px;image-rendering:pixelated;margin:.8rem 0}
+input{width:100%;font:inherit;border:1px solid #aaa;padding:.6rem;background:#fff;color:#262626}
+.actions{display:flex;gap:.5rem;margin:.8rem 0 0;flex-wrap:wrap}
+button,.button{font:inherit;border:1px solid #888;padding:.55rem .9rem;background:white;color:#262626;cursor:pointer;text-decoration:none}
+.primary{color:white;background:#0e8420;border-color:#0e8420}
+#status{margin:1rem 0;padding:1rem;border-left:3px solid #e95420;background:#fff}
+small{color:#555}
+</style>
+</head>
+<body>
+<header><img src="{{ app_icon_url }}" alt=""><span>{{ app_name }} / Displays</span><a href="/">Return to host</a></header>
+<main>
+<h1>Connect displays</h1>
+<p>Open one primary stage on the device connected to the sound system. For each additional screen, open or scan its link. All other screens are silent.</p>
+<div id="status" role="status">Checking connected displays...</div>
+<div class="grid">
+{% for title, description, suffix in [
+  ('Primary stage','Karaoke video and venue audio. Open one first.','/display?role=primary'),
+  ('Karaoke mirror','Synchronized lyrics and video, muted.','/display'),
+  ('Song queue','Upcoming songs and singers.','/display?channel=queue'),
+  ('Lobby','Current singer and join QR code.','/display?channel=lobby')
+] %}
+{% set address = host_url ~ suffix %}
+<article>
+<h2>{{ title }}</h2><p>{{ description }}</p>
+<img src="{{ url_for('signage.signage_qr',url=address) }}" alt="Scan to open {{ title }}">
+<input readonly aria-label="{{ title }} address" value="{{ address }}" onclick="this.select()">
+<div class="actions"><a class="button primary" href="{{ suffix }}" target="_blank" rel="noopener">Open display</a><button type="button" class="copy">Copy link</button></div>
+</article>
+{% endfor %}
+</div>
+<p><small>Browser receivers must be able to reach this appliance over the local network. Native Cast and AirPlay devices are not discovered yet.</small></p>
+</main>
+<script>
+document.querySelectorAll(".copy").forEach(button => button.addEventListener("click", async () => {
+  const input = button.closest("article").querySelector("input");
+  try { await navigator.clipboard.writeText(input.value); button.textContent = "Copied"; }
+  catch { input.focus(); input.select(); button.textContent = "Select and copy link"; }
+}));
+const status = document.getElementById("status");
+async function refresh() {
+  try {
+    const response = await fetch("/displays/status", {cache:"no-store"});
+    if (!response.ok) throw new Error(response.status);
+    const s = await response.json();
+    status.textContent = (s.primary ? "Primary connected" : "No primary connected") +
+      " | Mirrors: " + s.mirrors + " | Queue: " + s.queue + " | Lobby: " + s.lobby;
+  } catch { status.textContent = "Unable to reach display status. Check connection or admin access."; }
+}
+refresh(); setInterval(refresh, 5000);
+</script>
+</body></html>

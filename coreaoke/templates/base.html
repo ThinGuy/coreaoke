@@ -491,6 +491,7 @@
             showPlayerVideo();
             var seekAndPlay = function() {
               try { video.currentTime = position; } catch(e) {}
+              if (data.paused) return;
               video.play().catch(function(err) {
                 console.error('sync_state play failed:', err);
               });
@@ -621,6 +622,10 @@
         <i class="icon icon-menu"></i>
         <span class="sidebar-label">Tweaks</span>
       </a>
+      <a href="/displays" class="sidebar-item no-spa" target="_blank" rel="noopener" title="Displays">
+        <i class="icon icon-menu"></i>
+        <span class="sidebar-label">Displays</span>
+      </a>
       <div id="sidebar-content" class="sidebar-content">
         {% if get_flashed_messages() %}
         {% for category, message in get_flashed_messages(with_categories=true) %}
@@ -666,21 +671,24 @@
     <div id="player-splash-wrapper" style="display: {% if _main_content.strip() %}none{% else %}block{% endif %};">
     <!-- Background video -->
     {% if player_has_bg_video %}
-    <video class="player-bg-video" autoplay muted loop playsinline webkit-playsinline
+    <video class="player-bg-video" autoplay muted loop playsinline webkit-playsinline{% if player_builtin_intro %} style="object-fit:contain;background:#262626"{% endif %}
            poster="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=">
-      <source src="{{ url_for('stream.stream_bg_video') }}" type="video/mp4" />
+      <source src="{{ url_for('stream.stream_bg_video', intro=player_intro | default(none)) }}" type="video/mp4" />
     </video>
     {% endif %}
 
     <!-- Karaoke video player (shown when a song is active) -->
-    <video id="player-video" playsinline webkit-playsinline
+    <video id="player-video" muted playsinline webkit-playsinline
            style="display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; z-index: 2; background: black;"
            poster="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=">
       <source id="player-video-source" src="" />
     </video>
 
     <!-- Logo / mascot -->
+    {% if not (player_builtin_intro and player_has_bg_video) %}
     <img id="player-logo" class="player-logo" src="{{ url_for('images.logo') }}" alt="Coreaoke" data-position="{{ logo_position }}" style="{% if logo_position == 'top-left' %}top:5%;left:5%;transform:none{% elif logo_position == 'top-right' %}top:5%;right:5%;left:auto;transform:none{% elif logo_position == 'bottom-left' %}bottom:5%;left:5%;top:auto;transform:none{% elif logo_position == 'bottom-right' %}bottom:5%;right:5%;left:auto;top:auto;transform:none{% elif logo_position == 'top-center' %}top:5%;left:50%;transform:translateX(-50%){% elif logo_position == 'bottom-center' %}bottom:5%;left:50%;top:auto;transform:translateX(-50%){% else %}top:50%;left:50%;transform:translate(-50%,-50%){% endif %}" />
+
+    {% endif %}
 
     <!-- Now playing overlay -->
     <div id="player-now-playing" class="player-now-playing" style="display: none"></div>
@@ -710,3 +718,4 @@
 </body>
 
 </html>
+
